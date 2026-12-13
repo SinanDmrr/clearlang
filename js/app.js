@@ -9,7 +9,7 @@
   var LEGACY_KEYS = ['kopru.v1'];    // frühere Schlüssel, werden einmalig übernommen
   var DT = window.DT;
   var SCHEMA = DT.storage.SCHEMA;    // Version des Speicherformats (Migrationen nur in js/core/storage.js)
-  var APP_VERSION = '2026-12-13.2';  // bei jedem Release erhöhen (auch in index.html ?v=…)
+  var APP_VERSION = '2026-12-13.3';  // bei jedem Release erhöhen (auch in index.html ?v=…)
   var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   var app = document.getElementById('app');
 
@@ -727,6 +727,7 @@
   }
   function uiLang() {
     var u = db && db.uiLang;
+    if (u && DT.translator && DT.translator.isSupported(u)) return u;
     if (u === 'de' || u === 'tr' || u === 'en') return u;
     return course().ui;
   }
@@ -737,12 +738,76 @@
     if (!p.prog[p.course]) p.prog[p.course] = {};
     return p.prog[p.course];
   }
+  var uiTrQueue = {}, uiTrTimer = null, liveTrBusy = false, liveTrDone = {};
+  function scheduleUiTranslate(text, from, to) {
+    if (!DT.translator || !text || from === to) return;
+    var k = from + '>' + to;
+    uiTrQueue[k] = uiTrQueue[k] || [];
+    if (uiTrQueue[k].indexOf(text) < 0) uiTrQueue[k].push(text);
+    if (uiTrTimer) return;
+    uiTrTimer = setTimeout(function () {
+      uiTrTimer = null;
+      var jobs = uiTrQueue; uiTrQueue = {};
+      var ps = Object.keys(jobs).map(function (pk) {
+        var parts = pk.split('>');
+        return DT.translator.translateBatch(jobs[pk], parts[0], parts[1], false, 4);
+      });
+      Promise.all(ps).then(function (flags) {
+        if (flags.some(Boolean)) render();
+      });
+    }, 60);
+  }
   function t(key, vars) {
     var pair = T[key]; if (!pair) return key;
-    var l = uiLang();
-    var s = l === 'en' ? ((window.CL_EN && window.CL_EN[key]) || pair[0]) : pair[l === 'de' ? 0 : 1];
+    var l = uiLang(), s;
+    if (l === 'de') s = pair[0];
+    else if (l === 'tr') s = pair[1];
+    else if (l === 'en') s = (window.CL_EN && window.CL_EN[key]) || pair[0];
+    else {
+      var hasEn = !!(window.CL_EN && window.CL_EN[key]);
+      var base = hasEn ? window.CL_EN[key] : pair[0];
+      var from = hasEn ? 'en' : 'de';
+      var cached = DT.translator ? DT.translator.getCached(base, from, l) : null;
+      if (cached != null) s = cached;
+      else { s = base; scheduleUiTranslate(base, from, l); }
+    }
     if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });   // jedes Vorkommen
     return s;
+  }
+  function liveTranslateView(r) {
+    if (!DT.translator || !DT.i18nPack || !db || !db.active || !db.profiles[db.active]) return;
+    var cid = courseId(), from = course().ui, to = uiLang();
+    if (from === to) return;
+    var getTr = DT.translator.getCached;
+    // 1. Lehrplan-Untertitel sofort aus Cache anwenden
+    DT.i18nPack.applyLiveCurriculumSubs(K, cid, from, to, getTr);
+    var missing = [];
+    var scopeKey = cid + ':' + from + '>' + to + ':' + (r.page || '') + ':' + (r.a || r.lv || '');
+    if (r.page === 'topic' && r.a && K.content[r.a]) {
+      DT.i18nPack.applyLiveTopic(K, cid, r.a, from, to, getTr);
+      if (!liveTrDone[scopeKey]) missing = DT.i18nPack.collectTopicStrings(K, cid, r.a);
+    } else if (r.page === 'words') {
+      var lvKey = cid + '-' + String(r.lv || 'A1').toLowerCase();
+      var vlist = (K.vocab[lvKey] || []).slice(0, 60);
+      DT.i18nPack.applyLiveVocab(vlist, from, to, getTr);
+      if (!liveTrDone[scopeKey]) missing = DT.i18nPack.collectVocabStrings(vlist);
+    } else if (r.page === 'lessons' || r.page === 'dashboard' || r.page === 'overview') {
+      if (!liveTrDone[scopeKey]) missing = DT.i18nPack.collectCurriculumSubs(K, cid);
+    }
+    missing = missing.filter(function (s) { return s && getTr(s, from, to) == null; });
+    if (!missing.length || liveTrDone[scopeKey]) return;
+    liveTrDone[scopeKey] = true;
+    liveTrBusy = true;
+    DT.translator.translateBatch(missing, from, to, true, 4).then(function (changed) {
+      liveTrBusy = false;
+      if (courseId() === cid && uiLang() === to && changed) {
+        if (r.page === 'topic' && r.a) DT.i18nPack.applyLiveTopic(K, cid, r.a, from, to, getTr);
+        else if (r.page === 'words') DT.i18nPack.applyLiveVocab((K.vocab[cid + '-' + String(r.lv || 'A1').toLowerCase()] || []).slice(0, 60), from, to, getTr);
+        else DT.i18nPack.applyLiveCurriculumSubs(K, cid, from, to, getTr);
+        EXI = DT.catalog.register(K, window.console); WI = DT.vocab.index(K); poolCache = {};
+        render();
+      }
+    }, function () { liveTrBusy = false; });
   }
 
   /* ================= Hilfsfunktionen ================= */
@@ -1280,6 +1345,7 @@
       ['settings', '⚙️', t('settings'), t('settings')]
     ];
     document.documentElement.lang = uiLang();
+    document.documentElement.dir = DT.translator && DT.translator.isRtl(uiLang()) ? 'rtl' : 'ltr';
     document.title = c.label + ' · ClearLang';
     return '' +
       '<a class="skip-link" href="#main" data-act="skip-main">' + esc(t('skipToContent')) + '</a>' +
@@ -1303,24 +1369,21 @@
         (newerData ? ' <button class="btn small" onclick="location.reload()">' + esc(t('reload')) + '</button>' : ' <button class="btn small" data-act="export">' + esc(t('exportBtn')) + '</button>') + '</div>' : '') +
       (swUpdated ? updateBanner() : '') +
       (partialMissing() ? '<div class="save-banner info" role="status">⚠️ ' + esc(t('loadPartial')) + ' <button class="btn small" data-act="retry-load">' + esc(t('loadRetry')) + '</button></div>' : '') +
-      '<main id="main">' + inner + '</main>' +
+      '<main id="main">' + (liveTrBusy ? '<div class="tr-status" role="status">🌐 ' + esc(DT.translator ? DT.translator.langName(uiLang()) : uiLang()) + ' …</div>' : '') + inner + '</main>' +
       '<footer class="foot">' + esc(t('footer')) + '<br><span>© 2026 Sinan Demir · ' + esc(t('rights')) + ' · <a href="#/legal">' + esc(t('legal')) + '</a></span></footer>';
   }
 
   /* ================= Onboarding ================= */
   var obChoice = 'de', obName = '';
-  var obUi = (function () {
-    var nav = ((navigator.language || '') + '').toLowerCase();
-    return nav.indexOf('tr') === 0 ? 'tr' : (nav.indexOf('en') === 0 ? 'en' : 'de');
-  })();
+  var obUi = DT.translator ? DT.translator.detectBrowserLang() : 'de';
   var OB_TXT = {
     de: {
       sub: 'Kostenlos Sprachen lernen – klar erklärt, A1 bis C2',
-      langLabel: 'App-Sprache / Language / Dil',
+      langLabel: 'Deine Sprache (Ausgangssprache)',
       courseQ: 'Welche Sprache möchtest du lernen?',
-      cDe: 'Deutsch lernen', cDeSub: 'Erklärungen auf Türkisch · A1 → C2',
-      cTr: 'Türkisch lernen', cTrSub: 'Erklärungen auf Deutsch · A1 → C2',
-      soon: 'Englisch-Kurse (und weitere Sprachpaare) sind in Vorbereitung.',
+      cDe: 'Deutsch lernen', cDeSub: 'A1 → C2 · Erklärungen in deiner Sprache',
+      cTr: 'Türkisch lernen', cTrSub: 'A1 → C2 · Erklärungen in deiner Sprache',
+      soon: 'Alle Erklärungen & Fragen werden automatisch in deiner Sprache angezeigt (Zielwörter & Audio bleiben original). Englisch als Lernkurs folgt!',
       nameLabel: 'Name', opt: '(optional)',
       start0: 'Bei null anfangen →',
       startP: '🧭 Ich kann schon etwas',
@@ -1332,11 +1395,11 @@
     },
     tr: {
       sub: 'Ücretsiz dil öğren – anlaşılır açıklamalarla, A1’den C2’ye',
-      langLabel: 'Uygulama dili / Language / Sprache',
+      langLabel: 'Senin dilin (Ana dil / Açıklama dili)',
       courseQ: 'Hangi dili öğrenmek istiyorsun?',
-      cDe: 'Almanca öğren', cDeSub: 'Açıklamalar Türkçe · A1 → C2',
-      cTr: 'Türkçe öğren', cTrSub: 'Açıklamalar Almanca · A1 → C2',
-      soon: 'İngilizce kursları (ve yeni dil çiftleri) hazırlanıyor.',
+      cDe: 'Almanca öğren', cDeSub: 'A1 → C2 · Açıklamalar kendi dilinde',
+      cTr: 'Türkçe öğren', cTrSub: 'A1 → C2 · Açıklamalar kendi dilinde',
+      soon: 'Tüm açıklamalar ve sorular seçtiğin dilde gösterilir (hedef kelimeler ve sesler orijinal kalır). İngilizce kursu yakında!',
       nameLabel: 'İsim', opt: '(isteğe bağlı)',
       start0: 'Sıfırdan başla →',
       startP: '🧭 Biraz biliyorum',
@@ -1348,11 +1411,11 @@
     },
     en: {
       sub: 'Free language learning – clear explanations, A1 to C2',
-      langLabel: 'App Language / Sprache / Dil',
+      langLabel: 'Your native language (Explanations & UI)',
       courseQ: 'Which language do you want to learn?',
-      cDe: 'Learn German', cDeSub: 'A1 in English (more levels coming) · A1 → C2',
-      cTr: 'Learn Turkish', cTrSub: 'Lesson notes in German (English coming) · A1 → C2',
-      soon: 'English courses and more language pairs are in preparation.',
+      cDe: 'Learn German', cDeSub: 'A1 → C2 · Explanations in your language',
+      cTr: 'Learn Turkish', cTrSub: 'A1 → C2 · Explanations in your language',
+      soon: 'All explanations & questions adapt to your language while target words and audio stay authentic. English course coming soon!',
       nameLabel: 'Name', opt: '(optional)',
       start0: 'Start from scratch →',
       startP: '🧭 I already know some',
@@ -1363,12 +1426,32 @@
       local: 'Your progress stays in this browser – no account, no ads.'
     }
   };
+  function obText(lang) {
+    if (OB_TXT[lang]) return OB_TXT[lang];
+    var base = OB_TXT.en, out = {}, missing = [];
+    Object.keys(base).forEach(function (k) {
+      var c = DT.translator ? DT.translator.getCached(base[k], 'en', lang) : null;
+      if (c != null) out[k] = c;
+      else { out[k] = base[k]; missing.push(base[k]); }
+    });
+    if (missing.length && DT.translator) {
+      DT.translator.translateBatch(missing, 'en', lang, false, 4).then(function (changed) {
+        if (changed && obUi === lang && (!db.active || !db.profiles[db.active])) {
+          app.innerHTML = viewOnboarding();
+        }
+      });
+    }
+    return out;
+  }
   function viewOnboarding() {
-    var tx = OB_TXT[obUi] || OB_TXT.de;
-    var langSeg = '<div class="seg" style="max-width:340px;margin:0 auto 14px" role="group" aria-label="' + esc(tx.langLabel) + '">' +
-      [['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']].map(function (x) {
-        return '<button data-act="ob-ui" data-v="' + x[0] + '" class="' + (obUi === x[0] ? 'on' : '') + '" aria-pressed="' + (obUi === x[0]) + '">' + x[1] + '</button>';
-      }).join('') + '</div>';
+    var tx = obText(obUi);
+    document.documentElement.lang = obUi;
+    document.documentElement.dir = DT.translator && DT.translator.isRtl(obUi) ? 'rtl' : 'ltr';
+    var langOpts = (DT.translator ? DT.translator.LANGS : [{ code: 'de', name: 'Deutsch' }, { code: 'tr', name: 'Türkçe' }, { code: 'en', name: 'English' }]).map(function (l) {
+      return '<option value="' + l.code + '"' + (obUi === l.code ? ' selected' : '') + '>' + esc(l.name) + '</option>';
+    }).join('');
+    var langPicker = '<label for="ob-ui-select" class="muted small" style="display:block;margin-bottom:4px">🌐 ' + esc(tx.langLabel) + '</label>' +
+      '<select id="ob-ui-select" class="input lang-select" data-act="ob-ui-select">' + langOpts + '</select>';
     var cards = ['de', 'tr'].map(function (cid) {
       return '<button class="course-card' + (obChoice === cid ? ' selected' : '') + '" data-act="ob-choose" data-c="' + cid + '">' +
         '<span class="flag">' + flag(cid) + '</span><b>' + esc(cid === 'de' ? tx.cDe : tx.cTr) + '</b>' +
@@ -1377,7 +1460,7 @@
     return (storageBroken ? '<div class="save-banner" role="alert">⚠️ Der gespeicherte Lernstand war beschädigt und es gab keine Sicherung. Eine Kopie bleibt aufbewahrt (dt-corrupt). <button class="btn small" data-act="export-corrupt">⬇ Kopie herunterladen</button></div>' : '') +
       '<main><div class="onboard">' + LOGO +
       '<h1>ClearLang</h1><p class="muted">' + esc(tx.sub) + '</p>' +
-      langSeg + obInstallBanner() +
+      langPicker + obInstallBanner() +
       '<p class="muted small" style="margin:6px 0 8px">' + esc(tx.courseQ) + '</p>' +
       '<div class="course-cards">' + cards + '</div>' +
       '<p class="muted small" style="margin:-4px 0 14px">' + esc(tx.soon) + '</p>' +
@@ -2453,16 +2536,18 @@
     var themeSeg = '<div class="seg">' + [['light', t('light')], ['dark', t('dark')], ['system', t('system')]].map(function (x) {
       return '<button data-act="set-theme" data-v="' + x[0] + '" class="' + (th === x[0] ? 'on' : '') + '" aria-pressed="' + (th === x[0]) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>';
-    var ul = (db.uiLang === 'de' || db.uiLang === 'tr' || db.uiLang === 'en') ? db.uiLang : 'auto';
-    var uiLangSeg = '<div class="seg">' + [['auto', t('uiLangAuto')], ['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']].map(function (x) {
-      return '<button data-act="set-uilang" data-v="' + x[0] + '" class="' + (ul === x[0] ? 'on' : '') + '" aria-pressed="' + (ul === x[0]) + '">' + esc(x[1]) + '</button>';
-    }).join('') + '</div>';
-    var explLang = course().ui === 'de' ? 'Deutsch' : 'Türkçe';
-    var availPacks = DT.i18nPack ? DT.i18nPack.availableFor(K, courseId(), uiLang()) : [];
+    var ul = (db.uiLang && DT.translator && DT.translator.isSupported(db.uiLang)) ? db.uiLang : 'auto';
+    var uiLangOpts = '<option value="auto"' + (ul === 'auto' ? ' selected' : '') + '>' + esc(t('uiLangAuto')) + '</option>' +
+      (DT.translator ? DT.translator.LANGS : []).map(function (l) {
+        return '<option value="' + l.code + '"' + (ul === l.code ? ' selected' : '') + '>' + esc(l.name) + '</option>';
+      }).join('');
+    var uiLangSeg = '<div class="settings-lang-row">' +
+      '<div class="seg">' + [['auto', t('uiLangAuto')], ['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']].map(function (x) {
+        return '<button data-act="set-uilang" data-v="' + x[0] + '" class="' + (ul === x[0] ? 'on' : '') + '" aria-pressed="' + (ul === x[0]) + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<select class="input lang-select" data-act="set-uilang-select" aria-label="' + esc(t('uiLangTitle')) + '">' + uiLangOpts + '</select></div>';
     var uiLangNote = uiLang() !== course().ui
-      ? (availPacks.length
-        ? '<p class="small" style="margin-top:8px;color:var(--ok)">' + esc(t('uiLangPackActive', { lv: availPacks.map(function (x) { return x.split('-')[1].toUpperCase(); }).join(', ') })) + '</p>'
-        : '<p class="muted small" style="margin-top:8px">' + esc(t('uiLangCourseNote', { l: explLang })) + '</p>')
+      ? '<p class="small" style="margin-top:8px;color:var(--ok)">✓ ' + esc(DT.translator ? DT.translator.langName(uiLang()) : uiLang()) + ' · ' + esc(t('uiLangHint')) + '</p>'
       : '';
     var courseSeg = '<div class="seg seg-rows">' + ['de', 'tr'].map(function (cid) {
       var c = K.courses[cid];
@@ -3212,6 +3297,7 @@
     }
     if (K.manifest && !contentReady()) return;   // ADR-15: Lade- bzw. Fehlerkarte gezeigt; render() folgt nach dem Laden
     var r = parseHash(), active = r.page, inner;
+    liveTranslateView(r);
     // Player zurücksetzen, wenn man die Übungsansicht verlässt
     var inPlayer = (r.page === 'topic' && (r.b === 'exercises' || r.b === 'review')) || r.page === 'practice' || r.page === 'review' || r.page === 'daily' || (r.page === 'words' && r.b) || r.page === 'placement';
     if (!inPlayer) player = null;
@@ -3336,6 +3422,7 @@
       case 'set-uilang': {
         var ulv = el.getAttribute('data-v');
         if (ulv === 'auto') delete db.uiLang; else db.uiLang = ulv;
+        liveTrDone = {};
         save();
         syncI18nPacks(courseId(), uiLang(), true);
         break;
@@ -3591,6 +3678,17 @@
     }
     if (el.matches('input[data-act="import"]')) doImport(el.files && el.files[0]);
     if (el.matches('select[data-act="voice"]')) { db.voices = db.voices || {}; db.voices[course().tts] = el.value; save(); speak(t('testSentence'), course().tts, { voiceName: el.value }); }
+    if (el.matches('select[data-act="ob-ui-select"]')) {
+      obName = (document.getElementById('ob-name') || {}).value || '';
+      obUi = el.value;
+      app.innerHTML = viewOnboarding();
+    }
+    if (el.matches('select[data-act="set-uilang-select"]')) {
+      if (el.value === 'auto') delete db.uiLang; else db.uiLang = el.value;
+      liveTrDone = {};
+      save();
+      syncI18nPacks(courseId(), uiLang(), true);
+    }
   });
   app.addEventListener('keydown', function (ev) {
     if (ev.target.getAttribute && ev.target.getAttribute('role') === 'tab' && ev.target.classList.contains('lv-tab')) {   // Pfeiltasten in der Reiter-Leiste

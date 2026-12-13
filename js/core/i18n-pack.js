@@ -231,5 +231,133 @@
       .map(function (x) { return x.slice(0, -suf.length); });
   }
 
-  DT.i18nPack = { restore: restore, applyPack: applyPack, sync: sync, hasPack: hasPack, availableFor: availableFor };
+  /** Sammelt übersetzbare Erklär-/Native-Strings eines Themas (ohne Zielsprachen-Wörter!). */
+  function collectTopicStrings(K, cid, tid) {
+    var out = [], data = K && K.content && K.content[tid];
+    // Lehrplan-Untertitel
+    var c = K && K.courses && K.courses[cid];
+    if (c && c.levels) {
+      Object.keys(c.levels).forEach(function (lv) {
+        (c.levels[lv] || []).forEach(function (row) { if (row[0] === tid && row[2]) out.push(row[2]); });
+      });
+    }
+    if (!data) return out;
+    (data.lesson || []).forEach(function (b) {
+      if (b.h) out.push(b.h);
+      if (b.p) out.push(b.p);
+      if (b.tip) out.push(b.tip);
+      if (b.warn) out.push(b.warn);
+      if (b.ex) b.ex.forEach(function (pair) { if (pair[1]) out.push(pair[1]); });
+      if (b.vocab) b.vocab.forEach(function (pair) { if (pair[1]) out.push(pair[1]); });
+      if (b.table && Array.isArray(b.table.head)) b.table.head.forEach(function (h) { if (h) out.push(h); });
+    });
+    (data.exercises || []).forEach(function (ex) {
+      if (ex.q) out.push(ex.q);
+      if (ex.e) out.push(ex.e);
+      if (ex.why) Object.keys(ex.why).forEach(function (k) { if (ex.why[k]) out.push(ex.why[k]); });
+      if (ex.wrong) Object.keys(ex.wrong).forEach(function (k) { if (ex.wrong[k]) out.push(ex.wrong[k]); });
+    });
+    return out;
+  }
+
+  /** Wendet gecachte Live-Übersetzungen nicht-destruktiv auf ein Thema an (schützt Zielsprache!). */
+  function applyLiveTopic(K, cid, tid, fromLang, toLang, getTr) {
+    var c = K && K.courses && K.courses[cid];
+    if (c && c.levels) {
+      Object.keys(c.levels).forEach(function (lv) {
+        (c.levels[lv] || []).forEach(function (row, idx) {
+          if (row[0] === tid && row[2]) {
+            var tr = getTr(row[2], fromLang, toLang);
+            if (tr && tr !== row[2]) { snapSub(cid, lv, idx, row); row[2] = tr; }
+          }
+        });
+      });
+    }
+    var data = K && K.content && K.content[tid];
+    if (!data) return;
+    if (Array.isArray(data.lesson)) {
+      var touchedL = false;
+      data.lesson.forEach(function (b) {
+        var check = function (s) { var tr = s && getTr(s, fromLang, toLang); return tr && tr !== s ? tr : null; };
+        if (check(b.h) || check(b.p) || check(b.tip) || check(b.warn)) touchedL = true;
+      });
+      if (touchedL || data.lesson.some(function (b) { return (b.ex && b.ex.some(function (x) { return getTr(x[1], fromLang, toLang); })) || (b.vocab && b.vocab.some(function (x) { return getTr(x[1], fromLang, toLang); })); })) {
+        snapLesson(tid, data);
+        data.lesson.forEach(function (b) {
+          var tr;
+          if (b.h && (tr = getTr(b.h, fromLang, toLang))) b.h = tr;
+          if (b.p && (tr = getTr(b.p, fromLang, toLang))) b.p = tr;
+          if (b.tip && (tr = getTr(b.tip, fromLang, toLang))) b.tip = tr;
+          if (b.warn && (tr = getTr(b.warn, fromLang, toLang))) b.warn = tr;
+          if (b.ex) b.ex.forEach(function (pair) { if (pair[1] && (tr = getTr(pair[1], fromLang, toLang))) pair[1] = tr; });
+          if (b.vocab) b.vocab.forEach(function (pair) { if (pair[1] && (tr = getTr(pair[1], fromLang, toLang))) pair[1] = tr; });
+          if (b.table && Array.isArray(b.table.head)) b.table.head = b.table.head.map(function (h) { return (h && getTr(h, fromLang, toLang)) || h; });
+        });
+      }
+    }
+    (data.exercises || []).forEach(function (ex) {
+      var q = ex.q && getTr(ex.q, fromLang, toLang);
+      var e = ex.e && getTr(ex.e, fromLang, toLang);
+      var hasWhy = ex.why && Object.keys(ex.why).some(function (k) { return getTr(ex.why[k], fromLang, toLang); });
+      var hasWrong = ex.wrong && Object.keys(ex.wrong).some(function (k) { return getTr(ex.wrong[k], fromLang, toLang); });
+      if (!q && !e && !hasWhy && !hasWrong) return;
+      snapEx(ex.id, ex);
+      if (q) ex.q = q;
+      if (e) ex.e = e;
+      if (hasWhy) Object.keys(ex.why).forEach(function (k) { var tr = getTr(ex.why[k], fromLang, toLang); if (tr) ex.why[k] = tr; });
+      if (hasWrong) Object.keys(ex.wrong).forEach(function (k) { var tr = getTr(ex.wrong[k], fromLang, toLang); if (tr) ex.wrong[k] = tr; });
+    });
+  }
+
+  /** Sammelt übersetzbare Native-Felder (n, exn, note) einer Vokabelliste – t, pl, ex bleiben 100 % Zielsprache! */
+  function collectVocabStrings(list) {
+    var out = [];
+    (list || []).forEach(function (w) {
+      if (w.n) out.push(w.n);
+      if (w.exn) out.push(w.exn);
+      if (w.note) out.push(w.note);
+    });
+    return out;
+  }
+
+  function applyLiveVocab(list, fromLang, toLang, getTr) {
+    (list || []).forEach(function (w) {
+      var n = w.n && getTr(w.n, fromLang, toLang);
+      var exn = w.exn && getTr(w.exn, fromLang, toLang);
+      var note = w.note && getTr(w.note, fromLang, toLang);
+      if (!n && !exn && !note) return;
+      snapVocab(w.id, w);
+      if (n) w.n = n;
+      if (exn) w.exn = exn;
+      if (note) w.note = note;
+    });
+  }
+
+  function collectCurriculumSubs(K, cid) {
+    var out = [], c = K && K.courses && K.courses[cid];
+    if (!c || !c.levels) return out;
+    Object.keys(c.levels).forEach(function (lv) {
+      (c.levels[lv] || []).forEach(function (row) { if (row[2]) out.push(row[2]); });
+    });
+    return out;
+  }
+
+  function applyLiveCurriculumSubs(K, cid, fromLang, toLang, getTr) {
+    var c = K && K.courses && K.courses[cid];
+    if (!c || !c.levels) return;
+    Object.keys(c.levels).forEach(function (lv) {
+      (c.levels[lv] || []).forEach(function (row, idx) {
+        if (!row[2]) return;
+        var tr = getTr(row[2], fromLang, toLang);
+        if (tr && tr !== row[2]) { snapSub(cid, lv, idx, row); row[2] = tr; }
+      });
+    });
+  }
+
+  DT.i18nPack = {
+    restore: restore, applyPack: applyPack, sync: sync, hasPack: hasPack, availableFor: availableFor,
+    collectTopicStrings: collectTopicStrings, applyLiveTopic: applyLiveTopic,
+    collectVocabStrings: collectVocabStrings, applyLiveVocab: applyLiveVocab,
+    collectCurriculumSubs: collectCurriculumSubs, applyLiveCurriculumSubs: applyLiveCurriculumSubs
+  };
 })(window.DT = window.DT || {});

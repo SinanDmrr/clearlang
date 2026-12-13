@@ -686,3 +686,17 @@ footer.foot { max-width: 1040px; margin: 0 auto; padding: 0 16px 40px; color: va
 .ok-text { color: var(--ok); }
 .note-box { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .link-btn { background: none; border: 0; padding: 6px 0; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Universal Language Selector & RTL support (Arabic, Persian, Urdu) */
+.lang-select { max-width: 340px; margin: 8px auto 12px; display: block; font-size: 1rem; }
+.settings-lang-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.settings-lang-row .lang-select { margin: 0; max-width: 280px; flex: 1 1 200px; }
+.tr-status { font-size: .82rem; color: var(--muted); padding: 4px 10px; border-radius: 999px; background: var(--surface-2); display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+html[dir="rtl"] [lang="de"],
+html[dir="rtl"] [lang="tr"],
+html[dir="rtl"] [lang="en"],
+html[dir="rtl"] .order-pool,
+html[dir="rtl"] .order-box,
+html[dir="rtl"] .ex-row,
+html[dir="rtl"] .w-word,
+html[dir="rtl"] .vocab-target { direction: ltr; unicode-bidi: isolate; }

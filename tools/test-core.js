@@ -1868,6 +1868,20 @@ test('i18nPack: Ausgangssprachen-Overlay schützt Zielsprache und ist umkehrbar'
   eq(K.vocab['de-a1'][0].n, origNative, 'Original-Übersetzung wiederhergestellt');
 });
 
+test('translator: 28 Ausgangssprachen, RTL, Zielwort-Maskierung und Cache', () => {
+  const ctx = { window: {}, console }; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/core/translator.js'), 'utf8'), ctx, { filename: 'js/core/translator.js' });
+  const TR = ctx.window.DT.translator;
+  ok(TR.LANGS.length >= 25, 'mindestens 25 Ausgangssprachen');
+  ok(TR.isSupported('ar') && TR.isSupported('fr') && TR.isSupported('es') && TR.isSupported('en'), 'Arabisch, Französisch, Spanisch, Englisch unterstützt');
+  ok(TR.isRtl('ar') && TR.isRtl('fa') && TR.isRtl('ur') && !TR.isRtl('de') && !TR.isRtl('fr'), 'RTL korrekt erkannt');
+  const m = TR.mask('Wie wird „Wein“ mit *der Tisch* bei {n} ausgesprochen?', true);
+  ok(m.text.indexOf('Wein') < 0 && m.text.indexOf('der Tisch') < 0 && m.text.indexOf('{n}') < 0, 'Zielwörter & Platzhalter maskiert');
+  eq(TR.unmask(m.text, m.tokens), 'Wie wird „Wein“ mit *der Tisch* bei {n} ausgesprochen?', 'Zielwörter & Platzhalter exakt wiederhergestellt');
+  TR.setCached('Hallo', 'de', 'ar', 'مرحبا');
+  eq(TR.getCached('Hallo', 'de', 'ar'), 'مرحبا', 'Cache speichert & liefert Übersetzung');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     current = name;
