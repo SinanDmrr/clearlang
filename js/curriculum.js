@@ -7,33 +7,33 @@ window.KOPRU = {
   add: function (id, data) { this.content[id] = data; },
   vocab: {},     // Wortschatz je Kurs+Niveau, z. B. vocab['de-a1'] = [ {id, t, n, …}, … ]
   addVocab: function (key, list) { this.vocab[key] = (this.vocab[key] || []).concat(list); },
-  // Wortfelder für den Wortschatz (gleich für beide Kurse): [id, Deutsch, Türkisch]
+  // Wortfelder für den Wortschatz (gleich für beide Kurse): [id, Deutsch, Türkisch, Englisch]
   wordfields: [
-    ['greet', 'Begrüßung & Höflichkeit', 'Selamlaşma ve nezaket'],
-    ['people', 'Personen & Familie', 'Kişiler ve aile'],
-    ['numbers', 'Zahlen, Zeit & Kalender', 'Sayılar, zaman ve takvim'],
-    ['food', 'Essen & Trinken', 'Yiyecek ve içecek'],
-    ['home', 'Wohnen & Haushalt', 'Ev ve ev işleri'],
-    ['city', 'Stadt, Wege & Verkehr', 'Şehir, yol ve ulaşım'],
-    ['shop', 'Einkaufen & Kleidung', 'Alışveriş ve giyim'],
-    ['work', 'Arbeit, Schule & Ämter', 'İş, okul ve resmî daireler'],
-    ['body', 'Körper & Gesundheit', 'Vücut ve sağlık'],
-    ['free', 'Freizeit, Wetter & Natur', 'Boş zaman, hava ve doğa'],
-    ['verbs', 'Wichtige Verben', 'Önemli fiiller'],
-    ['adj', 'Eigenschaften', 'Sıfatlar'],
-    ['small', 'Kleine Wörter', 'Küçük kelimeler'],
+    ['greet', 'Begrüßung & Höflichkeit', 'Selamlaşma ve nezaket', 'Greetings & Politeness'],
+    ['people', 'Personen & Familie', 'Kişiler ve aile', 'People & Family'],
+    ['numbers', 'Zahlen, Zeit & Kalender', 'Sayılar, zaman ve takvim', 'Numbers, Time & Calendar'],
+    ['food', 'Essen & Trinken', 'Yiyecek ve içecek', 'Food & Drink'],
+    ['home', 'Wohnen & Haushalt', 'Ev ve ev işleri', 'Home & Household'],
+    ['city', 'Stadt, Wege & Verkehr', 'Şehir, yol ve ulaşım', 'City, Directions & Transport'],
+    ['shop', 'Einkaufen & Kleidung', 'Alışveriş ve giyim', 'Shopping & Clothing'],
+    ['work', 'Arbeit, Schule & Ämter', 'İş, okul ve resmî daireler', 'Work, School & Offices'],
+    ['body', 'Körper & Gesundheit', 'Vücut ve sağlık', 'Body & Health'],
+    ['free', 'Freizeit, Wetter & Natur', 'Boş zaman, hava ve doğa', 'Free Time, Weather & Nature'],
+    ['verbs', 'Wichtige Verben', 'Önemli fiiller', 'Important Verbs'],
+    ['adj', 'Eigenschaften', 'Sıfatlar', 'Adjectives & Qualities'],
+    ['small', 'Kleine Wörter', 'Küçük kelimeler', 'Small Words'],
     // ab A2 (nur anhängen, nie umsortieren oder umbenennen der IDs)
-    ['travel', 'Reisen & Urlaub', 'Seyahat ve tatil'],
-    ['media', 'Medien & Kommunikation', 'Medya ve iletişim'],
-    ['feel', 'Gefühle & Meinungen', 'Duygular ve görüşler'],
-    ['service', 'Dienstleistungen & Behörden', 'Hizmetler ve resmî işler'],
+    ['travel', 'Reisen & Urlaub', 'Seyahat ve tatil', 'Travel & Holidays'],
+    ['media', 'Medien & Kommunikation', 'Medya ve iletişim', 'Media & Communication'],
+    ['feel', 'Gefühle & Meinungen', 'Duygular ve görüşler', 'Feelings & Opinions'],
+    ['service', 'Dienstleistungen & Behörden', 'Hizmetler ve resmî işler', 'Services & Authorities'],
     // ab B1
-    ['society', 'Gesellschaft & Zusammenleben', 'Toplum ve birlikte yaşam'],
-    ['opinion', 'Meinung & Argumentation', 'Görüş ve tartışma'],
+    ['society', 'Gesellschaft & Zusammenleben', 'Toplum ve birlikte yaşam', 'Society & Community'],
+    ['opinion', 'Meinung & Argumentation', 'Görüş ve tartışma', 'Opinion & Argumentation'],
     // ab B2
-    ['economy', 'Wirtschaft & Konsum', 'Ekonomi ve tüketim'],
-    ['science', 'Wissenschaft & Technik', 'Bilim ve teknoloji'],
-    ['culture', 'Kunst & Kultur', 'Sanat ve kültür']
+    ['economy', 'Wirtschaft & Konsum', 'Ekonomi ve tüketim', 'Economy & Consumption'],
+    ['science', 'Wissenschaft & Technik', 'Bilim ve teknoloji', 'Science & Technology'],
+    ['culture', 'Kunst & Kultur', 'Sanat ve kültür', 'Art & Culture']
   ],
   dialogs: {},   // Alltagsdialoge, z. B. dialogs['de-a1-d01'] = { level, title, lines, questions }
   addDialog: function (id, d) { d.id = id; this.dialogs[id] = d; },
@@ -46,12 +46,12 @@ window.KOPRU = {
   setManifest: function (m) { this.manifest = m; },
 
   levelNames: {
-    A1: { de: 'Anfänger', tr: 'Başlangıç' },
-    A2: { de: 'Grundlagen', tr: 'Temel' },
-    B1: { de: 'Mittelstufe', tr: 'Orta' },
-    B2: { de: 'Gute Mittelstufe', tr: 'İyi orta' },
-    C1: { de: 'Fortgeschritten', tr: 'İleri' },
-    C2: { de: 'Nahezu muttersprachlich', tr: 'Ana dile yakın' }
+    A1: { de: 'Anfänger', tr: 'Başlangıç', en: 'Beginner' },
+    A2: { de: 'Grundlagen', tr: 'Temel', en: 'Elementary' },
+    B1: { de: 'Mittelstufe', tr: 'Orta', en: 'Intermediate' },
+    B2: { de: 'Gute Mittelstufe', tr: 'İyi orta', en: 'Upper Intermediate' },
+    C1: { de: 'Fortgeschritten', tr: 'İleri', en: 'Advanced' },
+    C2: { de: 'Nahezu muttersprachlich', tr: 'Ana dile yakın', en: 'Proficient' }
   },
 
   courses: {

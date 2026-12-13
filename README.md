@@ -1,4 +1,4 @@
-# Deutsch ⇄ Türkçe
+# ClearLang (ehemals Deutsch ⇄ Türkçe)
 
 Lernplattform für **Türkischsprechende, die Deutsch lernen** (Erklärungen auf Türkisch) und **Deutschsprechende, die Türkisch lernen** (Erklärungen auf Deutsch) – Ziel: von null bis C2.
 
@@ -10,9 +10,9 @@ Lernplattform für **Türkischsprechende, die Deutsch lernen** (Erklärungen auf
 
 ## Auf GitHub Pages veröffentlichen
 
-1. Repository: https://github.com/SinanDmrr/deutsch-tuerkisch-lernen
+1. Repository: https://github.com/SinanDmrr/clearlang
 2. *Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save.*
-3. Seite: https://sinandmrr.github.io/deutsch-tuerkisch-lernen/
+3. Seite: https://sinandmrr.github.io/clearlang/
 
 ## Inhalte erweitern
 

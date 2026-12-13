@@ -20,7 +20,7 @@
   var KNOWN = { mc: 1, listen: 1, gap: 1, dictation: 1, order: 1, match: 1, speak: 1, respond: 1, cloze: 1, sort: 1, write: 1 };
   function isKnownType(ex) { return !!ex && KNOWN.hasOwnProperty(ex.t); }
 
-  function locale(l) { return l === 'tr' ? 'tr-TR' : 'de-DE'; }
+  function locale(l) { return l === 'tr' ? 'tr-TR' : (l === 'en' ? 'en-US' : 'de-DE'); }
   function norm(s, lang, cs) {
     s = String(s || '').replace(/[’‘`´ʼ]/g, "'").replace(/[.,!?;:¿¡"«»„“”]/g, ' ').replace(/\s+/g, ' ').trim();
     return cs ? s : s.toLocaleLowerCase(locale(lang));

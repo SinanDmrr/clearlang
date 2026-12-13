@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Deutsch ⇄ Türkçe",
-  "short_name": "DE ⇄ TR",
-  "description": "Deutsch für Türkischsprechende und Türkisch für Deutschsprechende – von A1 bis C2. Türkçe konuşanlar için Almanca, Almanca konuşanlar için Türkçe.",
+  "name": "ClearLang – Free Language Learning (A1–C2)",
+  "short_name": "ClearLang",
+  "description": "Learn German and Turkish free from A1 to C2 with clear explanations, audio, and offline support. Deutsch & Türkisch kostenlos lernen.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

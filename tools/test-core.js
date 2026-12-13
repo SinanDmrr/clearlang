@@ -1211,7 +1211,7 @@ test('Wortschatz je Niveau (ADR-11.3)', () => {
   const ids = KK.wordfields.map(f => f[0]);
   eq(ids.length, new Set(ids).size, 'wordfields: IDs eindeutig');
   ['travel', 'media', 'feel', 'service'].forEach(f => ok(ids.includes(f), 'wordfield ' + f));
-  ok(KK.wordfields.every(f => f.length === 3 && f[1] && f[2]), 'wordfields: [id, de, tr] vollständig');
+  ok(KK.wordfields.every(f => f.length >= 4 && f[1] && f[2] && f[3]), 'wordfields: [id, de, tr, en] vollständig');
   const V = DT.vocab;
   KK.addVocab('de-a1', [{ id: 'de-a1.w001', t: 'hallo', n: 'x', topic: 'greet' }]);
   KK.addVocab('de-a2', [{ id: 'de-a2.w001', t: 'verreisen', pos: 'v', n: 'y', topic: 'travel', pf: 'ist verreist' }]);
@@ -1323,7 +1323,7 @@ test('badges: A2-Abzeichen (neue IDs, alte unverändert, aus Fortschritt abgelei
   eq(ids.slice(0, 14), ['first-step', 'first-topic', 'topics-5', 'fixer-10', 'dialog-1', 'dialogs-all', 'words-50', 'words-150', 'words-a1', 'streak-3', 'streak-7', 'streak-30', 'goal-10', 'cert-A1'], 'bestehende IDs unverändert und in Reihenfolge');
   eq(ids.length, new Set(ids).size, 'IDs eindeutig');
   ['a2-topic-1', 'a2-write-1', 'a2-listen-10', 'a2-speak-5', 'words-a2', 'cert-A2'].forEach(id => ok(ids.includes(id), 'neu: ' + id));
-  ok(B.LIST.every(b => b.title.length === 2 && b.hint.length === 2 && b.title.every(Boolean) && b.hint.every(Boolean)), 'Titel/Hinweis DE+TR');
+  ok(B.LIST.every(b => b.title.length >= 3 && b.hint.length >= 3 && b.title.every(Boolean) && b.hint.every(Boolean)), 'Titel/Hinweis DE+TR+EN');
   const p = { badges: {} };
   eq(B.award(p, 'de', {}, 1).map(b => b.id), [], 'leerer Kontext (ohne a2) → nichts, keine Ausnahme');
   const ctx = { a2: { topicsDone: 1, writesDone: 1, listenOk: 10, speakDone: 5, wordsKnown: 600, wordsTotal: 600, complete: false }, cert: { A1: false, A2: false } };

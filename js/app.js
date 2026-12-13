@@ -1,4 +1,4 @@
-/* Deutsch ⇄ Türkçe – App-Logik (Vanilla JS, keine Abhängigkeiten).
+/* ClearLang – App-Logik (Vanilla JS, keine Abhängigkeiten).
  * Fortschritt wird pro Profil im localStorage gespeichert (Schlüssel „dt-data“, Format & Migration: js/core/storage.js).
  */
 (function () {
@@ -9,7 +9,7 @@
   var LEGACY_KEYS = ['kopru.v1'];    // frühere Schlüssel, werden einmalig übernommen
   var DT = window.DT;
   var SCHEMA = DT.storage.SCHEMA;    // Version des Speicherformats (Migrationen nur in js/core/storage.js)
-  var APP_VERSION = '2026-12-11.1';  // bei jedem Release erhöhen (auch in index.html ?v=…)
+  var APP_VERSION = '2026-12-13.1';  // bei jedem Release erhöhen (auch in index.html ?v=…)
   var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   var app = document.getElementById('app');
 
@@ -130,6 +130,10 @@
     light: ['☀️ Hell', '☀️ Açık'],
     dark: ['🌙 Dunkel', '🌙 Koyu'],
     system: ['🖥️ System', '🖥️ Sistem'],
+    uiLangTitle: ['App-Sprache', 'Uygulama dili'],
+    uiLangAuto: ['Automatisch (Kurs)', 'Otomatik (Kurs)'],
+    uiLangHint: ['Wähle die Sprache für Menüs und Knöpfe unabhängig vom Lernkurs.', 'Menü ve düğmelerin dilini öğrendiğin kurstan bağımsız seç.'],
+    uiLangCourseNote: ['Hinweis: Die Lektionserklärungen in diesem Kurs sind auf {l}. Weitere Sprachpaare (inkl. Englisch) sind in Vorbereitung.', 'Not: Bu kurstaki ders açıklamaları {l} dilindedir. İngilizce dahil yeni dil çiftleri hazırlanıyor.'],
     course: ['Kurs', 'Kurs'],
     profiles: ['Profile auf diesem Gerät', 'Bu cihazdaki profiller'],
     profilesIntro: ['Jedes Profil hat seinen eigenen Fortschritt – praktisch, wenn mehrere Personen dasselbe Gerät nutzen.', 'Her profilin kendi ilerlemesi vardır – aynı cihazı birden fazla kişi kullanıyorsa pratik.'],
@@ -203,7 +207,7 @@
     transferMail: ['✉️ Per E-Mail an mich', '✉️ Kendime e-postayla gönder'],
     transferCopied: ['Link kopiert ✔', 'Bağlantı kopyalandı ✔'],
     transferMailLong: ['Der Link ist für eine E-Mail-Vorschau zu lang – nutze „Teilen“ oder „Link kopieren“.', 'Bağlantı e-posta için fazla uzun – “Paylaş” ya da “Bağlantıyı kopyala”yı kullan.'],
-    transferMailSubject: ['Mein Lernstand – Deutsch ⇄ Türkçe', 'İlerlemem – Deutsch ⇄ Türkçe'],
+    transferMailSubject: ['Mein Lernstand – ClearLang', 'İlerlemem – ClearLang'],
     transferMailBody: ['Link zum Übertragen meines Lernstands (nur für mich):', 'İlerlememi aktarmak için bağlantı (sadece benim için):'],
     transferPrivacy: ['Der Link enthält deinen Lernstand, aber keinen Namen. Er steht hinter dem „#“ und wird deshalb nie an diese Seite oder an GitHub gesendet. Nur dein Chat- bzw. E-Mail-Dienst sieht ihn beim Verschicken. Schicke ihn nur dir selbst – wer ihn hat, kann deinen Lernstand sehen.', 'Bağlantı öğrenme durumunu içerir, ama adını içermez. “#” işaretinden sonra gelir, bu yüzden bu siteye ya da GitHub’a hiç gönderilmez. Sadece kullandığın sohbet ya da e-posta hizmeti, göndermen sırasında onu görür. Yalnızca kendine gönder – bağlantıya sahip olan herkes öğrenme durumunu görebilir.'],
     transferPaste: ['Link oder Code einfügen', 'Bağlantıyı ya da kodu yapıştır'],
@@ -352,7 +356,7 @@
     legal: ['Rechtliches & Datenschutz', 'Yasal bilgiler ve gizlilik'],
     legalIntro: ['Urheberrecht, verwendete Open-Source-Bestandteile mit Lizenzen und was mit deinen Daten passiert.', 'Telif hakkı, kullandığımız açık kaynak bileşenler ve lisansları, verilerine ne olduğu.'],
     legalOpen: ['Öffnen', 'Aç'],
-    footer: ['Türkisch lernen · Dein Fortschritt bleibt in deinem Browser', 'Almanca Öğren · İlerlemen tarayıcında kalır'],
+    footer: ['ClearLang · Dein Fortschritt bleibt in deinem Browser', 'ClearLang · İlerlemen tarayıcında kalır'],
     fromAllTopics: ['Fehler aus allen Themen', 'Tüm konulardan hatalar'],
     mixedPractice: ['Fehlertraining', 'Hata çalışması'],
     goLessons: ['Zu den Lektionen', 'Derslere git'],
@@ -690,7 +694,12 @@
     if (p && !K.courses[p.course]) p.course = 'de';   // unbekannter Kurs (z. B. aus einer fremden Datei) → sicherer Standard
     return K.courses[courseId()];
   }
-  function uiLang() { return course().ui; }
+  function uiLang() {
+    var u = db && db.uiLang;
+    if (u === 'de' || u === 'tr' || u === 'en') return u;
+    return course().ui;
+  }
+  function uiIdx() { var l = uiLang(); return l === 'de' ? 0 : (l === 'tr' ? 1 : 2); }
   function prog() {
     var p = prof();
     if (!p.prog) p.prog = {};
@@ -699,7 +708,8 @@
   }
   function t(key, vars) {
     var pair = T[key]; if (!pair) return key;
-    var s = pair[uiLang() === 'de' ? 0 : 1];
+    var l = uiLang();
+    var s = l === 'en' ? ((window.CL_EN && window.CL_EN[key]) || pair[0]) : pair[l === 'de' ? 0 : 1];
     if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });   // jedes Vorkommen
     return s;
   }
@@ -719,8 +729,8 @@
   }
   function plain(s) { return String(s || '').replace(/\*\*|\*/g, ''); }
   function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
-  // Prozentangabe in der Schreibweise der Oberflächensprache: „42 %“ (de) bzw. „%42“ (tr)
-  function fmtPct(n) { return uiLang() === 'tr' ? '%' + n : n + '\u00a0%'; }
+  // Prozentangabe in der Schreibweise der Oberflächensprache: „42 %“ (de), „%42“ (tr), „42%“ (en)
+  function fmtPct(n) { var l = uiLang(); return l === 'tr' ? '%' + n : (l === 'en' ? n + '%' : n + '\u00a0%'); }
   function levelHas(lv) { return sumStats(levelTopics(lv)).n > 0; }
   // ADR-11: Status je Niveau – complete (im Lehrplan freigegeben), building (hat schon Inhalt), planned (sonst)
   function levelComplete(lv) { return (course().complete || []).indexOf(lv) >= 0; }
@@ -1056,7 +1066,7 @@
     }
     return first;
   }
-  function levelName(lv) { return K.levelNames[lv][uiLang()]; }
+  function levelName(lv) { var m = K.levelNames[lv]; return (m && (m[uiLang()] || m.de)) || lv; }
 
   /* ================= Fortschritt speichern ================= */
   function record(id, ok, given, noSave) {
@@ -1087,7 +1097,7 @@
   }
   var poolCache = {};
   function poolFor(wi) { var k = wi.course + '|' + wi.level; return poolCache[k] || (poolCache[k] = DT.vocab.wordsOf(K, wi.course, wi.level)); }
-  function fieldName(id) { var f = (K.wordfields || []).filter(function (x) { return x[0] === id; })[0]; return f ? f[uiLang() === 'de' ? 1 : 2] : id; }
+  function fieldName(id) { var f = (K.wordfields || []).filter(function (x) { return x[0] === id; })[0]; return f ? (f[uiIdx() + 1] || f[1]) : id; }
   function vocabLabels() {
     return { pickQ: t('vqPick'), listenQ: t('vqListen'), revQ: t('vqRev'), typeQ: t('vqType'), wrongIs: t('vqWrongIs'), example: t('example'), articleMissing: t('vqArticle') };
   }
@@ -1239,12 +1249,12 @@
       ['settings', '⚙️', t('settings'), t('settings')]
     ];
     document.documentElement.lang = uiLang();
-    document.title = c.label + ' · Deutsch ⇄ Türkçe';
+    document.title = c.label + ' · ClearLang';
     return '' +
       '<a class="skip-link" href="#main" data-act="skip-main">' + esc(t('skipToContent')) + '</a>' +
       '<header class="topbar"><div class="topbar-inner">' +
         '<div class="toprow">' +
-          '<a class="brand" href="#/dashboard">' + LOGO + '<span>' + esc(c.label) + '<small>Deutsch ⇄ Türkçe</small></span></a>' +
+          '<a class="brand" href="#/dashboard">' + LOGO + '<span>' + esc(c.label) + '<small>ClearLang</small></span></a>' +
           '<span class="spacer"></span>' +
           '<button class="pill-btn" data-act="toggle-course" title="' + esc(t('courseToggle')) + ' → ' + esc(other.label) + '">' +
             '<span aria-hidden="true">⇄</span>' + flag(other.id) + '<span class="pb-label">' + esc(other.label) + '</span></button>' +
@@ -1268,32 +1278,94 @@
 
   /* ================= Onboarding ================= */
   var obChoice = 'de', obName = '';
+  var obUi = (function () {
+    var nav = ((navigator.language || '') + '').toLowerCase();
+    return nav.indexOf('tr') === 0 ? 'tr' : (nav.indexOf('en') === 0 ? 'en' : 'de');
+  })();
+  var OB_TXT = {
+    de: {
+      sub: 'Kostenlos Sprachen lernen – klar erklärt, A1 bis C2',
+      langLabel: 'App-Sprache / Language / Dil',
+      courseQ: 'Welche Sprache möchtest du lernen?',
+      cDe: 'Deutsch lernen', cDeSub: 'Erklärungen auf Türkisch · A1 → C2',
+      cTr: 'Türkisch lernen', cTrSub: 'Erklärungen auf Deutsch · A1 → C2',
+      soon: 'Englisch-Kurse (und weitere Sprachpaare) sind in Vorbereitung.',
+      nameLabel: 'Name', opt: '(optional)',
+      start0: 'Bei null anfangen →',
+      startP: '🧭 Ich kann schon etwas',
+      placeHint: 'Ein kurzer Test zeigt, wo du einsteigst.',
+      otherTitle: '📲 Schon auf einem anderen Gerät gelernt?',
+      otherHint: 'Hol dir deinen Fortschritt per QR-Code hierher.',
+      scan: '📷 QR-Code scannen',
+      local: 'Dein Fortschritt bleibt in diesem Browser – ohne Konto, ohne Werbung.'
+    },
+    tr: {
+      sub: 'Ücretsiz dil öğren – anlaşılır açıklamalarla, A1’den C2’ye',
+      langLabel: 'Uygulama dili / Language / Sprache',
+      courseQ: 'Hangi dili öğrenmek istiyorsun?',
+      cDe: 'Almanca öğren', cDeSub: 'Açıklamalar Türkçe · A1 → C2',
+      cTr: 'Türkçe öğren', cTrSub: 'Açıklamalar Almanca · A1 → C2',
+      soon: 'İngilizce kursları (ve yeni dil çiftleri) hazırlanıyor.',
+      nameLabel: 'İsim', opt: '(isteğe bağlı)',
+      start0: 'Sıfırdan başla →',
+      startP: '🧭 Biraz biliyorum',
+      placeHint: 'Kısa bir test nereden başlayacağını gösterir.',
+      otherTitle: '📲 Başka bir cihazda öğrenmeye başladın mı?',
+      otherHint: 'İlerlemeni QR kodla buraya al.',
+      scan: '📷 QR kodu tara',
+      local: 'İlerlemen bu tarayıcıda saklanır – hesap yok, reklam yok.'
+    },
+    en: {
+      sub: 'Free language learning – clear explanations, A1 to C2',
+      langLabel: 'App Language / Sprache / Dil',
+      courseQ: 'Which language do you want to learn?',
+      cDe: 'Learn German', cDeSub: 'Lesson notes in Turkish · A1 → C2',
+      cTr: 'Learn Turkish', cTrSub: 'Lesson notes in German · A1 → C2',
+      soon: 'English courses and more language pairs are in preparation.',
+      nameLabel: 'Name', opt: '(optional)',
+      start0: 'Start from scratch →',
+      startP: '🧭 I already know some',
+      placeHint: 'A short placement test shows where to begin.',
+      otherTitle: '📲 Already learning on another device?',
+      otherHint: 'Bring your progress here via QR code.',
+      scan: '📷 Scan QR code',
+      local: 'Your progress stays in this browser – no account, no ads.'
+    }
+  };
   function viewOnboarding() {
+    var tx = OB_TXT[obUi] || OB_TXT.de;
+    var langSeg = '<div class="seg" style="max-width:340px;margin:0 auto 14px" role="group" aria-label="' + esc(tx.langLabel) + '">' +
+      [['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']].map(function (x) {
+        return '<button data-act="ob-ui" data-v="' + x[0] + '" class="' + (obUi === x[0] ? 'on' : '') + '" aria-pressed="' + (obUi === x[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
     var cards = ['de', 'tr'].map(function (cid) {
-      var c = K.courses[cid];
       return '<button class="course-card' + (obChoice === cid ? ' selected' : '') + '" data-act="ob-choose" data-c="' + cid + '">' +
-        '<span class="flag">' + flag(cid) + '</span><b>' + esc(cid === 'de' ? 'Almanca öğrenmek istiyorum' : 'Ich möchte Türkisch lernen') + '</b>' +
-        '<span class="muted">' + esc(c.sublabel) + ' · A1 → C2</span></button>';
+        '<span class="flag">' + flag(cid) + '</span><b>' + esc(cid === 'de' ? tx.cDe : tx.cTr) + '</b>' +
+        '<span class="muted">' + esc(cid === 'de' ? tx.cDeSub : tx.cTrSub) + '</span></button>';
     }).join('');
-    return (storageBroken ? '<div class="save-banner" role="alert">⚠️ Der gespeicherte Lernstand war beschädigt und es gab keine Sicherung. Eine Kopie bleibt aufbewahrt (dt-corrupt). · Kayıtlı ilerleme bozulmuştu ve yedek yoktu. Bir kopyası saklanıyor (dt-corrupt). <button class="btn small" data-act="export-corrupt">⬇ Kopie herunterladen · Kopyayı indir</button></div>' : '') +
+    return (storageBroken ? '<div class="save-banner" role="alert">⚠️ Der gespeicherte Lernstand war beschädigt und es gab keine Sicherung. Eine Kopie bleibt aufbewahrt (dt-corrupt). <button class="btn small" data-act="export-corrupt">⬇ Kopie herunterladen</button></div>' : '') +
       '<main><div class="onboard">' + LOGO +
-      '<h1>Deutsch ⇄ Türkçe</h1><p class="muted">Willkommen! · Hoş geldin!</p>' + obInstallBanner() +
+      '<h1>ClearLang</h1><p class="muted">' + esc(tx.sub) + '</p>' +
+      langSeg + obInstallBanner() +
+      '<p class="muted small" style="margin:6px 0 8px">' + esc(tx.courseQ) + '</p>' +
       '<div class="course-cards">' + cards + '</div>' +
-      '<div class="field"><label for="ob-name">Name / İsim <span class="muted">(optional / isteğe bağlı)</span></label>' +
+      '<p class="muted small" style="margin:-4px 0 14px">' + esc(tx.soon) + '</p>' +
+      '<div class="field"><label for="ob-name">' + esc(tx.nameLabel) + ' <span class="muted">' + esc(tx.opt) + '</span></label>' +
       '<input id="ob-name" class="input" maxlength="30" autocomplete="nickname" value="' + esc(obName) + '"></div>' +
-      '<div class="ob-start"><button class="btn primary big" data-act="ob-start">Bei null anfangen · Sıfırdan başla →</button>' +
-      '<button class="btn big" data-act="ob-start" data-place="1">🧭 Ich kann schon etwas · Biraz biliyorum</button>' +
-      '<span class="muted small">Ein kurzer Test zeigt, wo du einsteigst. · Kısa bir test nereden başlayacağını gösterir.</span></div>' +
-      '<p style="margin-top:22px"><b>📲 Schon auf einem anderen Gerät gelernt? · Başka bir cihazda öğrenmeye başladın mı?</b><br>' +
-      '<span class="muted small">Hol dir deinen Fortschritt per QR-Code hierher. · İlerlemeni QR kodla buraya al.</span></p>' +
-      '<button class="btn big" data-act="ob-scan">📷 QR-Code scannen · QR kodu tara</button>' +
-      '<p class="muted small" style="margin-top:18px">Dein Fortschritt bleibt in diesem Browser. · İlerlemen bu tarayıcıda saklanır.</p>' +
+      '<div class="ob-start"><button class="btn primary big" data-act="ob-start">' + esc(tx.start0) + '</button>' +
+      '<button class="btn big" data-act="ob-start" data-place="1">' + esc(tx.startP) + '</button>' +
+      '<span class="muted small">' + esc(tx.placeHint) + '</span></div>' +
+      '<p style="margin-top:22px"><b>' + esc(tx.otherTitle) + '</b><br>' +
+      '<span class="muted small">' + esc(tx.otherHint) + '</span></p>' +
+      '<button class="btn big" data-act="ob-scan">' + esc(tx.scan) + '</button>' +
+      '<p class="muted small" style="margin-top:18px">' + esc(tx.local) + '</p>' +
       '<p class="muted small"><a href="#/legal/de">Rechtliches & Datenschutz</a> · <a href="#/legal/tr">Yasal bilgiler ve gizlilik</a><br>© 2026 Sinan Demir</p>' +
       '</div></main>';
   }
   function createProfile(name, cid) {
     var id = 'p' + Date.now().toString(36);
     db.profiles[id] = { id: id, name: (name || '').trim(), course: cid, prog: { de: {}, tr: {} }, writes: { de: {}, tr: {} }, created: Date.now() };
+    db.uiLang = obUi;
     db.active = id; save(); askPersist();
   }
 
@@ -2350,6 +2422,12 @@
     var themeSeg = '<div class="seg">' + [['light', t('light')], ['dark', t('dark')], ['system', t('system')]].map(function (x) {
       return '<button data-act="set-theme" data-v="' + x[0] + '" class="' + (th === x[0] ? 'on' : '') + '" aria-pressed="' + (th === x[0]) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>';
+    var ul = (db.uiLang === 'de' || db.uiLang === 'tr' || db.uiLang === 'en') ? db.uiLang : 'auto';
+    var uiLangSeg = '<div class="seg">' + [['auto', t('uiLangAuto')], ['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']].map(function (x) {
+      return '<button data-act="set-uilang" data-v="' + x[0] + '" class="' + (ul === x[0] ? 'on' : '') + '" aria-pressed="' + (ul === x[0]) + '">' + esc(x[1]) + '</button>';
+    }).join('') + '</div>';
+    var explLang = course().ui === 'de' ? 'Deutsch' : 'Türkçe';
+    var uiLangNote = uiLang() !== course().ui ? '<p class="muted small" style="margin-top:8px">' + esc(t('uiLangCourseNote', { l: explLang })) + '</p>' : '';
     var courseSeg = '<div class="seg seg-rows">' + ['de', 'tr'].map(function (cid) {
       var c = K.courses[cid];
       return '<button data-act="set-course" data-v="' + cid + '" class="' + (courseId() === cid ? 'on' : '') + '" aria-pressed="' + (courseId() === cid) + '">' + flag(cid) + ' ' + esc(c.label) + '</button>';
@@ -2363,6 +2441,7 @@
     }).join('');
     return '<h1>⚙️ ' + esc(t('settings')) + '</h1>' + qrPartNoteHtml() + transferDoneHtml() + transferPendingHtml() + transferCardHtml() +
       '<div class="card section"><h2>' + esc(t('theme')) + '</h2>' + themeSeg + '</div>' +
+      '<div class="card section"><h2>🌐 ' + esc(t('uiLangTitle')) + '</h2><p class="muted small">' + esc(t('uiLangHint')) + '</p>' + uiLangSeg + uiLangNote + '</div>' +
       '<div class="card section"><h2>' + esc(t('course')) + '</h2>' + courseSeg + '</div>' +
       '<div class="card section"><h2>🎯 ' + esc(t('dailyGoal')) + '</h2><p class="muted small">' + esc(t('dailyGoalIntro')) + '</p><div class="seg">' + [5, 10, 20].map(function (g) {
         var on = (ensureProfile(prof()).daily.goal || 10) === g;
@@ -2520,18 +2599,18 @@
   }
   function badgesStrip() {   // kompakt fürs Dashboard
     var items = DT.badges.list(ensureProfile(prof()), courseId()), got = items.filter(function (x) { return x.at; });
-    var ui = uiLang() === 'de' ? 0 : 1;
+    var ui = uiIdx();
     return '<div class="card section"><div class="section-head"><h2>🏅 ' + esc(t('badges')) + ' <span class="muted small">' + got.length + ' / ' + items.length + '</span></h2><a href="#/overview">' + esc(t('badgesAll')) + ' →</a></div>' +
-      (got.length ? '<div class="badge-strip">' + got.map(function (x) { return '<span class="bs" title="' + esc(x.def.title[ui]) + '">' + x.def.icon + '</span>'; }).join('') + '</div>'
+      (got.length ? '<div class="badge-strip">' + got.map(function (x) { return '<span class="bs" title="' + esc(x.def.title[ui] || x.def.title[0]) + '">' + x.def.icon + '</span>'; }).join('') + '</div>'
         : '<p class="muted small">' + esc(t('badgesNone')) + '</p>') + certBoxes() + '</div>';
   }
   function badgesCard() {
-    var ui = uiLang() === 'de' ? 0 : 1, items = DT.badges.list(ensureProfile(prof()), courseId());
+    var ui = uiIdx(), items = DT.badges.list(ensureProfile(prof()), courseId());
     var got = items.filter(function (x) { return x.at; }).length;
     var cert = certBoxes();
     return '<div class="card section" id="badges"><div class="section-head"><h2>🏅 ' + esc(t('badges')) + '</h2><span class="muted small">' + got + ' / ' + items.length + '</span></div>' +
       '<div class="badge-grid">' + items.map(function (x) {
-        var d = x.def, title = d.title[ui], tip = x.at ? t('badgeGot', { d: new Date(x.at).toLocaleDateString(locale(uiLang())) }) : d.hint[ui];
+        var d = x.def, title = d.title[ui] || d.title[0], tip = x.at ? t('badgeGot', { d: new Date(x.at).toLocaleDateString(locale(uiLang())) }) : (d.hint[ui] || d.hint[0]);
         return '<div class="bdg' + (x.at ? ' got' : '') + '" title="' + esc(tip) + '"><span class="bdg-ic" aria-hidden="true">' + d.icon + '</span><span class="bdg-t">' + esc(title) + '</span><span class="bdg-h">' + esc(tip) + '</span></div>';
       }).join('') + '</div>' + cert + '</div>';
   }
@@ -2552,7 +2631,7 @@
     g.fillStyle = '#7a5600'; [[56, 52, 50], [56, 68, 34]].forEach(function (l) { roundRect(g, l[0], l[1], l[2], 7, 3.5); g.fill(); });
     g.restore();
     g.textAlign = 'center'; g.fillStyle = '#1f2937';
-    g.font = '600 34px ' + F; g.fillText('Deutsch ⇄ Türkçe', W / 2, 270);
+    g.font = '600 34px ' + F; g.fillText('ClearLang', W / 2, 270);
     g.font = '800 92px ' + F; g.fillText(d.title, W / 2, 390);
     g.font = '400 36px ' + F; g.fillStyle = '#4b5563'; g.fillText(d.subtitle, W / 2, 445);
     g.font = '700 84px ' + F; g.fillStyle = '#111827'; g.fillText(d.name || '—', W / 2, 600);
@@ -2712,7 +2791,7 @@
    * Stimmen-Lizenzen kommen live aus audio/manifest.json (licenses), das die Audio-Erzeugung
    * bei jedem Durchlauf aus der offiziellen MODEL_CARD jeder Stimme liest. */
   var LEGAL_DATE = '2026-12-10';
-  var REPO = 'https://github.com/SinanDmrr/deutsch-tuerkisch-lernen';
+  var REPO = 'https://github.com/SinanDmrr/clearlang';
   var VOICE_FALLBACK = {   // nur bis das erste manifest mit „licenses“ da ist
     'de_DE-kerstin-low': { license: 'CC0', dataset: 'https://github.com/rhasspy/dataset-voice-kerstin', card: 'https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/de/de_DE/kerstin/low/MODEL_CARD' },
     'de_DE-thorsten-high': { license: 'CC0', dataset: 'https://github.com/thorstenMueller/Thorsten-Voice', card: 'https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/de/de_DE/thorsten/high/MODEL_CARD' },
@@ -2727,7 +2806,7 @@
   }
   function ext(url, label) { return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || url) + '</a>'; }
   function viewLegal(lang) {
-    var de = (lang || uiLang()) === 'de';
+    var de = (lang || uiLang()) !== 'tr';
     function L(a, b) { return de ? a : b; }
     function P(a, b) { return '<p>' + esc(L(a, b)) + '</p>'; }
     function H(a, b) { return '<h3>' + esc(L(a, b)) + '</h3>'; }
@@ -3069,14 +3148,14 @@
       var ids = Object.keys(db.profiles);
       if (ids.length) { db.active = ids[0]; save(); }
       else {
-        document.title = 'Deutsch ⇄ Türkçe';
+        document.title = 'ClearLang';
         var lr = parseHash();
         if (lr.page === 'legal') {   // vor dem Start lesbar, ohne Profil
           var ll = lr.a === 'tr' ? 'tr' : 'de'; document.documentElement.lang = ll;
-          app.innerHTML = '<main id="main"><p><a href="#/">← Deutsch ⇄ Türkçe</a> · <a href="#/legal/' + (ll === 'de' ? 'tr">Türkçe' : 'de">Deutsch') + '</a></p>' + viewLegal(ll) + '</main>';
+          app.innerHTML = '<main id="main"><p><a href="#/">← ClearLang</a> · <a href="#/legal/' + (ll === 'de' ? 'tr">Türkçe' : 'de">Deutsch') + '</a></p>' + viewLegal(ll) + '</main>';
           return;
         }
-        document.documentElement.lang = 'de'; app.innerHTML = viewOnboarding(); return;
+        document.documentElement.lang = obUi; app.innerHTML = viewOnboarding(); return;
       }
     }
     if (parseHash().page === 'qrpart') {   // Teil-Code (mehrere QR-Codes) mit der Kamera-App gescannt und Link geöffnet
@@ -3207,6 +3286,7 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     switch (act) {
+      case 'ob-ui': obName = (document.getElementById('ob-name') || {}).value || ''; obUi = el.getAttribute('data-v'); document.documentElement.lang = obUi; app.innerHTML = viewOnboarding(); break;
       case 'ob-choose': obName = (document.getElementById('ob-name') || {}).value || ''; obChoice = el.getAttribute('data-c'); app.innerHTML = viewOnboarding(); break;
       case 'ob-scan': createProfile((document.getElementById('ob-name') || {}).value || '', obChoice); location.hash = '#/scan'; render(); break;
       case 'ob-start': {
@@ -3217,6 +3297,11 @@
       }
       case 'toggle-theme': db.theme = currentThemeIsDark() ? 'light' : 'dark'; save(); render(); break;
       case 'set-theme': db.theme = el.getAttribute('data-v'); save(); render(); break;
+      case 'set-uilang': {
+        var ulv = el.getAttribute('data-v');
+        if (ulv === 'auto') delete db.uiLang; else db.uiLang = ulv;
+        save(); render(); break;
+      }
       case 'toggle-course': switchCourse(courseId() === 'de' ? 'tr' : 'de'); break;
       case 'retry-load': loadErr = {}; render(); break;
       case 'set-course': switchCourse(el.getAttribute('data-v')); break;
