@@ -1842,6 +1842,32 @@ test('QR: erzeugte Codes werden vom Leser wieder erkannt (Version 1–40, Stufe 
   ok(tooLong, 'zu lang → Fehler statt kaputtem Code');
 });
 
+test('i18nPack: Ausgangssprachen-Overlay schützt Zielsprache und ist umkehrbar', () => {
+  const ctx = { window: {}, console }; vm.createContext(ctx);
+  ['js/curriculum.js', 'js/core/i18n-pack.js', 'js/i18n/index.js', 'js/content/de-a1.js', 'js/content/de-a1-vocab.js', 'js/i18n/de-a1.en.js'].forEach(f =>
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f })
+  );
+  const K = ctx.window.KOPRU, P = ctx.window.DT.i18nPack;
+  const origSub = K.courses.de.levels.A1[0][2];
+  const origQ = K.content['de-a1-01'].exercises[0].q;
+  const origTargetWord = K.vocab['de-a1'][0].t;
+  const origTargetEx = K.vocab['de-a1'][0].ex;
+  const origNative = K.vocab['de-a1'][0].n;
+  ok(P.hasPack(K, 'de-a1', 'en'), 'de-a1.en im Verzeichnis');
+  eq(P.availableFor(K, 'de', 'en'), ['de-a1'], 'availableFor findet de-a1');
+  const applied = P.sync(K, 'de', 'en');
+  eq(applied, ['de-a1'], 'Overlay angewendet');
+  eq(K.courses.de.levels.A1[0][2], 'Alphabet & Pronunciation', 'Untertitel auf Englisch');
+  ok(/Wein.*wine/i.test(K.content['de-a1-01'].exercises[0].q), 'Frage auf Englisch');
+  eq(K.vocab['de-a1'][0].t, origTargetWord, 'Zielwort bleibt 100 % Deutsch');
+  eq(K.vocab['de-a1'][0].ex, origTargetEx, 'Beispielsatz bleibt 100 % Deutsch');
+  eq(K.vocab['de-a1'][0].n, 'hello, hi', 'Übersetzung auf Englisch');
+  P.sync(K, 'de', 'tr');
+  eq(K.courses.de.levels.A1[0][2], origSub, 'Original-Untertitel wiederhergestellt');
+  eq(K.content['de-a1-01'].exercises[0].q, origQ, 'Original-Frage wiederhergestellt');
+  eq(K.vocab['de-a1'][0].n, origNative, 'Original-Übersetzung wiederhergestellt');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     current = name;

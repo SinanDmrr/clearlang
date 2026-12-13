@@ -44,6 +44,13 @@ window.KOPRU = {
   // ADR-15: Übersicht aller Pakete (Kurs+Niveau) aus js/content/manifest.js – erzeugt von tools/build-manifest.js
   manifest: null,
   setManifest: function (m) { this.manifest = m; },
+  // Sprachpaket-Overlays (Ausgangssprache unabhängig von der Zielsprache, js/core/i18n-pack.js)
+  packs: {},
+  i18nPacks: [],
+  addPack: function (levelKey, lang, data) {
+    this.packs[levelKey] = this.packs[levelKey] || {};
+    this.packs[levelKey][lang] = data;
+  },
 
   levelNames: {
     A1: { de: 'Anfänger', tr: 'Başlangıç', en: 'Beginner' },

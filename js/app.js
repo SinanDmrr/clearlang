@@ -9,7 +9,7 @@
   var LEGACY_KEYS = ['kopru.v1'];    // frühere Schlüssel, werden einmalig übernommen
   var DT = window.DT;
   var SCHEMA = DT.storage.SCHEMA;    // Version des Speicherformats (Migrationen nur in js/core/storage.js)
-  var APP_VERSION = '2026-12-13.1';  // bei jedem Release erhöhen (auch in index.html ?v=…)
+  var APP_VERSION = '2026-12-13.2';  // bei jedem Release erhöhen (auch in index.html ?v=…)
   var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   var app = document.getElementById('app');
 
@@ -132,8 +132,9 @@
     system: ['🖥️ System', '🖥️ Sistem'],
     uiLangTitle: ['App-Sprache', 'Uygulama dili'],
     uiLangAuto: ['Automatisch (Kurs)', 'Otomatik (Kurs)'],
-    uiLangHint: ['Wähle die Sprache für Menüs und Knöpfe unabhängig vom Lernkurs.', 'Menü ve düğmelerin dilini öğrendiğin kurstan bağımsız seç.'],
-    uiLangCourseNote: ['Hinweis: Die Lektionserklärungen in diesem Kurs sind auf {l}. Weitere Sprachpaare (inkl. Englisch) sind in Vorbereitung.', 'Not: Bu kurstaki ders açıklamaları {l} dilindedir. İngilizce dahil yeni dil çiftleri hazırlanıyor.'],
+    uiLangHint: ['Wähle die Sprache für Menüs, Fragen und Erklärungen unabhängig von der Lernsprache.', 'Menü, soru ve açıklamaların dilini öğrendiğin dilden bağımsız seç.'],
+    uiLangCourseNote: ['Hinweis: Die Lektionserklärungen in diesem Kurs sind aktuell auf {l}. Weitere Sprachpakete sind in Vorbereitung.', 'Not: Bu kurstaki ders açıklamaları şu an {l} dilindedir. Yeni dil paketleri hazırlanıyor.'],
+    uiLangPackActive: ['✓ Erklärungen & Fragen in deiner Sprache aktiv für: {lv} (weitere Niveaus in Vorbereitung).', '✓ Seçtiğin dildeki açıklamalar ve sorular aktif: {lv} (diğer seviyeler hazırlanıyor).'],
     course: ['Kurs', 'Kurs'],
     profiles: ['Profile auf diesem Gerät', 'Bu cihazdaki profiller'],
     profilesIntro: ['Jedes Profil hat seinen eigenen Fortschritt – praktisch, wenn mehrere Personen dasselbe Gerät nutzen.', 'Her profilin kendi ilerlemesi vardır – aynı cihazı birden fazla kişi kullanıyorsa pratik.'],
@@ -586,10 +587,40 @@
       document.head.appendChild(el);
     });
   }
+  var PACK_LOADING = {};
+  function syncI18nPacks(cid, lang, rerender) {
+    if (!DT.i18nPack || !cid) return;
+    var avail = DT.i18nPack.availableFor(K, cid, lang);
+    var need = avail.filter(function (lk) {
+      if (K.packs && K.packs[lk] && K.packs[lk][lang]) return false;
+      return !PACK_LOADING[lk + '.' + lang];
+    });
+    if (!need.length) {
+      DT.i18nPack.sync(K, cid, lang);
+      EXI = DT.catalog.register(K, window.console); WI = DT.vocab.index(K); poolCache = {};
+      if (rerender) render();
+      return;
+    }
+    need.forEach(function (lk) {
+      var pid = lk + '.' + lang;
+      PACK_LOADING[pid] = true;
+      injectScript('js/i18n/' + pid + '.js?v=' + APP_VERSION).then(function () {
+        delete PACK_LOADING[pid];
+        if (courseId() === cid && uiLang() === lang) {
+          DT.i18nPack.sync(K, cid, lang);
+          EXI = DT.catalog.register(K, window.console); WI = DT.vocab.index(K); poolCache = {};
+          render();
+        }
+      }, function () { delete PACK_LOADING[pid]; });
+    });
+  }
   var LOADER = DT.loader.create({
     manifest: function () { return K.manifest; }, version: APP_VERSION, inject: injectScript, timeout: 15000,
     onLoad: function (key) {   // danach: Aufgaben-Index neu, Wort-Index neu, Ablenker-Cache leer
       if (K.loaded) K.loaded[key] = true;
+      if (DT.i18nPack && db && db.active && db.profiles && db.profiles[db.active]) {
+        syncI18nPacks(courseId(), uiLang(), false);
+      }
       EXI = DT.catalog.register(K, window.console); WI = DT.vocab.index(K); poolCache = {};
     }
   });
@@ -1319,8 +1350,8 @@
       sub: 'Free language learning – clear explanations, A1 to C2',
       langLabel: 'App Language / Sprache / Dil',
       courseQ: 'Which language do you want to learn?',
-      cDe: 'Learn German', cDeSub: 'Lesson notes in Turkish · A1 → C2',
-      cTr: 'Learn Turkish', cTrSub: 'Lesson notes in German · A1 → C2',
+      cDe: 'Learn German', cDeSub: 'A1 in English (more levels coming) · A1 → C2',
+      cTr: 'Learn Turkish', cTrSub: 'Lesson notes in German (English coming) · A1 → C2',
       soon: 'English courses and more language pairs are in preparation.',
       nameLabel: 'Name', opt: '(optional)',
       start0: 'Start from scratch →',
@@ -2427,7 +2458,12 @@
       return '<button data-act="set-uilang" data-v="' + x[0] + '" class="' + (ul === x[0] ? 'on' : '') + '" aria-pressed="' + (ul === x[0]) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>';
     var explLang = course().ui === 'de' ? 'Deutsch' : 'Türkçe';
-    var uiLangNote = uiLang() !== course().ui ? '<p class="muted small" style="margin-top:8px">' + esc(t('uiLangCourseNote', { l: explLang })) + '</p>' : '';
+    var availPacks = DT.i18nPack ? DT.i18nPack.availableFor(K, courseId(), uiLang()) : [];
+    var uiLangNote = uiLang() !== course().ui
+      ? (availPacks.length
+        ? '<p class="small" style="margin-top:8px;color:var(--ok)">' + esc(t('uiLangPackActive', { lv: availPacks.map(function (x) { return x.split('-')[1].toUpperCase(); }).join(', ') })) + '</p>'
+        : '<p class="muted small" style="margin-top:8px">' + esc(t('uiLangCourseNote', { l: explLang })) + '</p>')
+      : '';
     var courseSeg = '<div class="seg seg-rows">' + ['de', 'tr'].map(function (cid) {
       var c = K.courses[cid];
       return '<button data-act="set-course" data-v="' + cid + '" class="' + (courseId() === cid ? 'on' : '') + '" aria-pressed="' + (courseId() === cid) + '">' + flag(cid) + ' ' + esc(c.label) + '</button>';
@@ -3300,7 +3336,9 @@
       case 'set-uilang': {
         var ulv = el.getAttribute('data-v');
         if (ulv === 'auto') delete db.uiLang; else db.uiLang = ulv;
-        save(); render(); break;
+        save();
+        syncI18nPacks(courseId(), uiLang(), true);
+        break;
       }
       case 'toggle-course': switchCourse(courseId() === 'de' ? 'tr' : 'de'); break;
       case 'retry-load': loadErr = {}; render(); break;
@@ -3602,6 +3640,7 @@
     prof().course = cid; save(); player = null;
     var r = parseHash();
     if (r.page === 'topic' || r.page === 'practice') location.hash = '#/dashboard';
+    syncI18nPacks(cid, uiLang(), false);
     render(); toast(t('courseSwitched', { c: K.courses[cid].label }));
   }
   function doCheck() {
@@ -3951,5 +3990,6 @@
   }
 
   loadAudioManifest();
+  if (db && db.active && db.profiles && db.profiles[db.active]) syncI18nPacks(courseId(), uiLang(), false);
   render();
 })();
